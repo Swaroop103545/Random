@@ -1,181 +1,253 @@
-import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
-import React from 'react';
+import React, { useState } from 'react';
+import { 
+  View, Text, StyleSheet, Image, TouchableOpacity, 
+  KeyboardAvoidingView, Platform, ScrollView 
+} from 'react-native';
 import { Button, Input } from '../components';
+import { StatusModal } from '../components/StatusModal'; // Import here
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch } from 'react-redux';
 import { login } from '../redux/reducers/AuthSlice';
 import { LoginUser } from '../firebase/LoginUser';
 
-const LoginScreen = ({navigation}: any) => {
+const LoginScreen = ({ navigation }: any) => {
   const dispatch = useDispatch();
-  const [email, setEmail] = React.useState('');
-  const [password, setPassword] = React.useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  // Modal State
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalContent, setModalContent] = useState({ title: '', message: '', type: 'error' as 'error' | 'success' });
+
+  const showError = (title: string, message: string) => {
+    setModalContent({ title, message, type: 'error' });
+    setModalVisible(true);
+  };
+
   const handleLogin = async () => {
+    if (!email || !password) {
+      return showError('Missing Info', 'Please enter your email and password to continue.');
+    }
+    
+    setLoading(true);
     try {
       const user = await LoginUser(email, password);
-      dispatch(login({
-        uid: user.uid,
-        email: user.email
-      }));
-    } catch (error) {
-      alert(error.message);
+      dispatch(login({ uid: user.uid, email: user.email }));
+    } catch (error: any) {
+      showError('Login Failed', error.message || 'Check your credentials and try again.');
+    } finally {
+      setLoading(false);
     }
-  }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
-      {/* Logo */}
-      <View style={styles.logoContainer}>
-        <Image
-          source={require('../../assets/icon.png')}
-          style={styles.logo}
-          resizeMode='contain'
-        />
-        <Text style={styles.title}>Welcome to Random</Text>
-        <Text style={styles.subtitle}>Chat with Bittu, anytime ✨</Text>
-      </View>
+      {/* ADD THE MODAL HERE */}
+      <StatusModal 
+        visible={modalVisible} 
+        onClose={() => setModalVisible(false)}
+        title={modalContent.title}
+        message={modalContent.message}
+        type={modalContent.type}
+      />
 
-      {/* Card */}
-      <View style={styles.card}>
-        <Input placeholder='Email' value={email} onChangeText={setEmail} style={styles.input} />
-        <Input placeholder='Password' value={password} onChangeText={setPassword} secureTextEntry style={styles.input} />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          
+          <View style={styles.header}>
+            <View style={styles.logoWrapper}>
+              <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode='contain' />
+            </View>
+            <Text style={styles.title}>Welcome Back</Text>
+            <Text style={styles.subtitle}>Chat with Bittu, anytime ✨</Text>
+          </View>
 
-        <Button
-          title='Login'
-          onPress={handleLogin}
-          style={styles.primaryButton}
-          labelStyle={styles.primaryButtonText}
-        />
+          <View style={styles.form}>
+            <Input 
+              placeholder='Email Address' value={email} onChangeText={setEmail} 
+              autoCapitalize="none" keyboardType="email-address" style={styles.input} 
+            />
+            
+            <View>
+              <Input 
+                placeholder='Password' value={password} onChangeText={setPassword} 
+                secureTextEntry style={styles.input} 
+              />
+              <TouchableOpacity style={styles.forgotPass} onPress={() => showError('Coming Soon', 'Password reset feature is being built!')}>
+                <Text style={styles.forgotPassText}>Forgot Password?</Text>
+              </TouchableOpacity>
+            </View>
 
-        <Text style={styles.orText}>OR</Text>
+            <Button
+              title={loading ? 'Logging in...' : 'Sign In'}
+              onPress={handleLogin}
+              style={styles.loginButton}
+              labelStyle={styles.loginButtonText}
+            />
+          </View>
 
-        {/* Social Login */}
-        <View style={styles.socialRow}>
-          <TouchableOpacity style={[styles.socialButton, styles.google]}>
-            <Text style={styles.socialText}>Google</Text>
-          </TouchableOpacity>
+          <View style={styles.dividerRow}>
+            <View style={styles.line} />
+            <Text style={styles.orText}>or continue with</Text>
+            <View style={styles.line} />
+          </View>
 
-          <TouchableOpacity style={[styles.socialButton, styles.facebook]}>
-            <Text style={styles.socialText}>Facebook</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+          <View style={styles.socialRow}>
+            <TouchableOpacity style={styles.socialBtn} onPress={() => showError('OIDC Error', 'Google Login is currently disabled.')}>
+              <Text style={styles.socialBtnText}>Google</Text>
+            </TouchableOpacity>
 
-      {/* Footer */}
-      <Text style={styles.footerText}>
-        Don’t have an account?
-        <Text style={styles.signupText} onPress={() => {navigation.navigate('Register')}}> Sign Up</Text>
-      </Text>
+            <TouchableOpacity style={[styles.socialBtn, styles.fbBtn]}>
+              <Text style={[styles.socialBtnText, { color: '#fff' }]}>Facebook</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Don’t have an account? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+              <Text style={styles.signupText}>Sign Up</Text>
+            </TouchableOpacity>
+          </View>
+
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
 
+// ... keep your existing styles ...
+// export default LoginScreen;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#e3e6e8',
-    paddingHorizontal: 20,
+    backgroundColor: '#FFFFFF',
   },
-
-  logoContainer: {
+  scrollContent: {
+    paddingHorizontal: 28,
+    paddingBottom: 40,
+  },
+  header: {
     alignItems: 'center',
-    marginTop: 40,
-    marginBottom: 30,
+    marginTop: 50,
+    marginBottom: 40,
   },
-
+  logoWrapper: {
+    shadowColor: '#4A6CF7',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 5,
+  },
   logo: {
-    height: 120,
-    width: 120,
-    borderRadius: 28,
+    height: 100,
+    width: 100,
+    borderRadius: 24,
   },
-
   title: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginTop: 16,
-    color: '#111',
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#1A1D1E',
+    marginTop: 20,
+    letterSpacing: -0.5,
   },
-
   subtitle: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 6,
+    fontSize: 15,
+    color: '#6F767E',
+    marginTop: 8,
   },
-
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 4,
+  form: {
+    width: '100%',
   },
-
   input: {
-    borderWidth: 1,
-    borderColor: '#E1E4EA',
-    borderRadius: 10,
-    paddingLeft: 14,
-    marginBottom: 14,
-    height: 48,
-  },
-
-  primaryButton: {
-    backgroundColor: '#4A6CF7',
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 6,
-  },
-
-  primaryButtonText: {
-    color: '#fff',
-    fontWeight: '600',
+    backgroundColor: '#F4F4F4',
+    borderWidth: 0,
+    borderRadius: 16,
+    paddingHorizontal: 18,
+    height: 56,
     fontSize: 16,
+    marginBottom: 16,
+    color: '#1A1D1E',
   },
-
+  forgotPass: {
+    alignSelf: 'flex-end',
+    marginBottom: 24,
+    marginTop: -8,
+  },
+  forgotPassText: {
+    color: '#4A6CF7',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  loginButton: {
+    backgroundColor: '#4A6CF7',
+    borderRadius: 16,
+    height: 56,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#4A6CF7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  loginButtonText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFF',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 32,
+  },
+  line: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#EFEFEF',
+  },
   orText: {
-    textAlign: 'center',
-    marginVertical: 16,
-    color: '#999',
-    fontSize: 13,
+    marginHorizontal: 12,
+    color: '#9A9FA5',
+    fontSize: 14,
   },
-
   socialRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: 12,
   },
-
-  socialButton: {
+  socialBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EFEFEF',
+    justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#FFF',
   },
-
-  google: {
-    backgroundColor: '#DB4437',
-    marginRight: 10,
+  fbBtn: {
+    backgroundColor: '#1877F2',
+    borderColor: '#1877F2',
   },
-
-  facebook: {
-    backgroundColor: '#4267B2',
-  },
-
-  socialText: {
-    color: '#fff',
+  socialBtnText: {
+    fontSize: 15,
     fontWeight: '600',
+    color: '#1A1D1E',
   },
-
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 40,
+  },
   footerText: {
-    textAlign: 'center',
-    marginTop: 24,
-    color: '#555',
+    color: '#6F767E',
+    fontSize: 15,
   },
-
   signupText: {
     color: '#4A6CF7',
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });
 
